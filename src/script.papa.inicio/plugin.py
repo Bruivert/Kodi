@@ -562,12 +562,12 @@ def _telegram_link(tg):
 
 def reproducir(handle, p):
     """?play=: por orden (medido el 25/11/2026):
-    1. lo que AllDebrid ya tenga en 1080p o más de Torrentio (2–4 s);
-    2. PeLiS (lo antiguo y lo nuevo, ya en AllDebrid): aunque tarde en contestar, arranca antes que Telegram, que
-       necesita 10–24 s más para abrir el vídeo (probado: esperar a PeLiS sale mejor que no esperarle);
-    3. el grupo de Telegram (precargado desde el principio); si es de menos de 1080p, AllDebrid prepara por detrás el
-       mejor torrent para la próxima vez;
-    4. Balandro y el catálogo de Palantir; si nada está listo, AllDebrid prepara el mejor torrent y avisa.
+    1. el grupo de Telegram si lo tiene en 1080p o más: con el descifrado nativo abre en ~4 s y se sabe al momento
+       (el catálogo está en la caja), mientras que Torrentio y PeLiS tardan 5–15 s en contestar;
+    2. lo que AllDebrid ya tenga en 1080p o más de Torrentio;
+    3. PeLiS (lo antiguo y lo nuevo, ya en AllDebrid);
+    4. Telegram en menos de 1080p (con aviso; AllDebrid prepara por detrás el mejor torrent para la próxima vez);
+    5. Balandro y el catálogo de Palantir; si nada está listo, AllDebrid prepara el mejor torrent y avisa.
     Sin AllDebrid: Telegram, Balandro tal cual o la ficha del addon de Palantir."""
     kind, tmdb, title, year = p.get('play'), p.get('tmdb', ''), p.get('titulo', ''), p.get('anio', '')
     season, episode = (int(p[k]) if p.get(k, '').isdigit() else None for k in ('t', 'e'))
@@ -586,6 +586,10 @@ def reproducir(handle, p):
         _play(handle, dict(playing, fuente=fuente), target, art, info)
 
     tio = []
+    if tg and telegram.has_hd(tg[2]):  # con el descifrado nativo, Telegram abre en ~4 s: sin esperar a nadie
+        direct = _telegram_link(tg)
+        if direct:
+            return play(direct, 'telegram')
     if resolver:
         _imdb(kind, tmdb)  # una sola consulta a TMDb, que las dos búsquedas de abajo leen ya guardada
         pool = ThreadPoolExecutor(1)  # PeLiS tarda 6–11 s: se le pregunta a la vez que a Torrentio
