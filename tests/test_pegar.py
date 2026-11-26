@@ -34,3 +34,11 @@ def test_server_saves_what_is_pasted():
             assert exc.code == 400 and box['url'] == 'https://pelis-addon.com/SECRETO'
     finally:
         server.shutdown()
+
+
+def test_page_shows_the_health_check():
+    ok = pegar.page(state={'dia': '2026-11-26 03:07', 'problemas': []})
+    assert 'Estado de la caja' in ok and 'Todo funciona' in ok
+    bad = pegar.page(state={'dia': 'x', 'problemas': ['PeLiS <no> responde']})
+    assert 'PeLiS &lt;no&gt; responde' in bad
+    assert 'Estado de la caja' not in pegar.page()

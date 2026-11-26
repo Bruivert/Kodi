@@ -9,7 +9,7 @@ import xbmcgui
 import xbmcvfs
 
 from resources.lib import kodi_setup as ks
-from resources.lib import arte_deportes, catalogo, filas, fondo, historial, patches, pegar, trailers
+from resources.lib import arte_deportes, catalogo, filas, fondo, historial, patches, pegar, salud, trailers
 from resources.lib.trailer_service import LogWatch, TrailerAutoplay
 
 
@@ -212,6 +212,9 @@ def main():
     # preparado en AllDebrid (precalentar.py).
     telegram_job = fondo.Every(ks.nightly, 1800, lambda: xbmc.getCondVisibility(
         'System.IdleTime(600) + !Player.HasMedia'), time.time)
+    # Si el chequeo de la madrugada encontró algo roto, un aviso en la tele una vez al día, de día y en el menú.
+    aviso = salud.Notice(ks.load_health, lambda text: ks.notify(text, 15000), lambda: xbmc.getCondVisibility(
+        'Window.IsActive(home) + !Player.HasMedia + !System.HasActiveModalDialog'), time.time)
     # Índice de títulos de Palantir para la lupa, listo antes de la primera búsqueda.
     indice = catalogo.IndexKeeper(ks.palantir_db, xbmcvfs.translatePath(ks.CATALOGO), time.time)
     # En un hilo aparte: cada petición tarda segundos y aquí dejaba a los tráileres sin responder al mando.
@@ -220,7 +223,8 @@ def main():
                           monitor.waitForAbort, ks.log)
     worker.start()
     try:  # página para pegar desde el móvil la dirección de PeLiS (pegar.py)
-        pagina = pegar.serve(lambda: ks.setting(pegar.SETTING), lambda url: ks.set_setting(pegar.SETTING, url))
+        pagina = pegar.serve(lambda: ks.setting(pegar.SETTING), lambda url: ks.set_setting(pegar.SETTING, url),
+                             health=ks.load_health)
     except Exception as exc:
         pagina = None
         ks.log('página de PeLiS: %s' % exc)
@@ -241,6 +245,10 @@ def main():
                 ks.log('el menú no se copió (intento %d)' % fallos)
                 if fallos == 3:
                     ks.notify('No se pudo montar el menú. Reinicia Kodi.', 8000)
+        try:
+            aviso.tick()
+        except Exception as exc:
+            ks.log('aviso de salud: %s' % exc)
         try:
             keeper.tick()
         except Exception as exc:

@@ -5,6 +5,7 @@ La dirección de PeLiS lleva cifrada la clave de AllDebrid del usuario: no debe 
 mando. El servicio sirve esta página en la red de casa; se pega, se comprueba que es de pelis-addon.com y se guarda
 en un ajuste oculto del asistente. Nunca se vuelve a enseñar, solo si hay una guardada. Puro salvo el servidor.
 """
+import html
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
@@ -23,7 +24,8 @@ textarea{width:100%%;height:110px;font-size:15px;box-sizing:border-box}button{fo
 %s
 <form method="post"><textarea name="url" placeholder="https://pelis-addon.com/..." autocomplete="off"
 autocapitalize="off" spellcheck="false"></textarea><br><button type="submit">Guardar en la caja</button></form>
-<p class="note">%s La dirección lleva tu clave de AllDebrid cifrada: no se vuelve a mostrar.</p></body></html>'''
+<p class="note">%s La dirección lleva tu clave de AllDebrid cifrada: no se vuelve a mostrar.</p>
+%s</body></html>'''
 
 
 def clean(text):
@@ -39,12 +41,22 @@ def clean(text):
     return url
 
 
-def page(message='', saved=False):
+def health_html(state):
+    """El último chequeo de la caja (salud.py), para verlo desde el móvil."""
+    if not state or 'problemas' not in state:
+        return ''
+    found = state.get('problemas') or []
+    lines = ''.join('<li class="err">%s</li>' % html.escape(p) for p in found) or '<li class="ok">Todo funciona</li>'
+    return '<h2>Estado de la caja</h2><p class="note">Último chequeo: %s</p><ul>%s</ul>' % (
+        html.escape(state.get('dia', '')), lines)
+
+
+def page(message='', saved=False, state=None):
     status = 'Ya hay una dirección guardada; si pegas otra, la sustituye.' if saved else 'Aún no hay ninguna guardada.'
-    return _PAGE % (message, status)
+    return _PAGE % (message, status, health_html(state))
 
 
-def _handler(load, save):
+def _handler(load, save, health=None):
     class Handler(BaseHTTPRequestHandler):
         def _send(self, body, code=200):
             data = body.encode('utf-8')
@@ -55,7 +67,7 @@ def _handler(load, save):
             self.wfile.write(data)
 
         def do_GET(self):
-            self._send(page(saved=bool(load())))
+            self._send(page(saved=bool(load()), state=health() if health else None))
 
         def do_POST(self):
             size = min(int(self.headers.get('Content-Length') or 0), 8192)
@@ -72,8 +84,9 @@ def _handler(load, save):
     return Handler
 
 
-def serve(load, save, port=PORT):
-    """Arranca la página en un hilo y devuelve el servidor (server.shutdown() para pararla)."""
-    server = HTTPServer(('0.0.0.0', port), _handler(load, save))
+def serve(load, save, port=PORT, health=None):
+    """Arranca la página en un hilo y devuelve el servidor (server.shutdown() para pararla). health() → el último
+    chequeo de la caja (salud.json), que la página enseña debajo."""
+    server = HTTPServer(('0.0.0.0', port), _handler(load, save, health))
     threading.Thread(target=server.serve_forever, name='papa-pegar', daemon=True).start()
     return server
