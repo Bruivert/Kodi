@@ -577,7 +577,6 @@ def reproducir(handle, p):
     now = time.time()
     playing = {'kind': kind, 'tmdb': tmdb, 'title': title, 'year': year, 'season': season, 'episode': episode,
                'time': now}
-    resolver = _alldebrid()
     tg = _telegram(kind, tmdb, season, episode)  # el catálogo del grupo está en la caja: se sabe al momento
     if tg:
         _telegram_prefetch(tg)
@@ -591,6 +590,7 @@ def reproducir(handle, p):
         direct = _telegram_link(tg)
         if direct:
             return play(direct, 'telegram')
+    resolver = _alldebrid()  # cargar ResolveURL cuesta en la caja: solo si Telegram no lo tiene en 1080p
     if resolver:
         _imdb(kind, tmdb)  # una sola consulta a TMDb, que las dos búsquedas de abajo leen ya guardada
         pool = ThreadPoolExecutor(1)  # PeLiS tarda 6–11 s: se le pregunta a la vez que a Torrentio
