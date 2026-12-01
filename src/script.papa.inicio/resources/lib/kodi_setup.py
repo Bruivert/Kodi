@@ -563,6 +563,22 @@ def apply_skin_config():
     return copied
 
 
+def restore_skin():
+    """Vuelve a poner Arctic Fuse 3 (guardia.py), acepta la pregunta «¿Desea mantener el skin?» y deja el menú
+    pendiente de rehacer: al volver de otra skin, AF3 llega sin sus ajustes (1/12/2026)."""
+    import threading
+    log('la skin era %s: se vuelve a poner %s' % (xbmc.getSkinDir(), SKIN))
+    threading.Thread(target=set_skin, args=(SKIN,), name='papa-skin', daemon=True).start()
+    monitor = xbmc.Monitor()
+    for _ in range(40):
+        if xbmc.getCondVisibility('Window.IsActive(yesnodialog)'):
+            xbmc.executebuiltin('SendClick(11)')  # «Sí»
+            break
+        if monitor.waitForAbort(0.5):
+            return
+    set_pending(True)
+
+
 def finish_pending(wait=lambda: False):
     """Monta el menú que dejó pendiente el asistente en cuanto AF3 ha arrancado.
     True = montado, False = falló la copia (sigue pendiente), None = nada que hacer todavía.
@@ -789,12 +805,65 @@ def _alldebrid_delete(net, headers, url, magnet_id):
         log('AllDebrid quitar %s: %s' % (magnet_id, exc))
 
 
+SALUD = PROFILE + 'salud.json'
+
+
+def _ok(url, must=''):
+    text = fetch_text(url)
+    return bool(text) and must in text
+
+
+def health():
+    """Comprueba todas las fuentes (salud.py) y guarda el resultado en salud.json. Devuelve el resumen."""
+    import sqlite3
+    from resources.lib import pegar, salud, telegram, torrentio
+    checks = {}
+    token = read_file(telegram.TOKEN).strip()
+    status = _json_get(telegram.base(token) + '/api/status') if token else {}
+    checks['telegram'] = status if status else None
+    api = _alldebrid_api()
+    checks['alldebrid'] = None
+    if api:
+        net, headers, url = api
+        try:
+            checks['alldebrid'] = (json.loads(net.http_GET(url + '/user', headers=headers).content)
+                                   .get('data') or {}).get('user')
+        except Exception as exc:
+            log('salud AllDebrid: %s' % type(exc).__name__)
+    base = setting(pegar.SETTING)
+    checks['pelis'] = _ok(base + '/manifest.json', '"id"') if base else None  # la dirección nunca va al log
+    checks['torrentio'] = _ok(torrentio.BASE + 'manifest.json', '"id"')
+    key = setting('tmdb_key')
+    checks['tmdb'] = _ok('https://api.themoviedb.org/3/configuration?api_key=' + key, 'images') if key else False
+    checks['catalogo_dia'] = ''
+    if xbmcvfs.exists(TELEGRAM):
+        db = sqlite3.connect(xbmcvfs.translatePath(TELEGRAM))
+        try:
+            row = db.execute("SELECT valor FROM estado WHERE clave = 'actualizado'").fetchone()
+            checks['catalogo_dia'] = row[0] if row else ''
+        except sqlite3.Error:
+            pass
+        finally:
+            db.close()
+    found = salud.problems(checks, time.time())
+    write_file(SALUD, json.dumps({'dia': time.strftime('%Y-%m-%d %H:%M'), 'problemas': found}, ensure_ascii=False))
+    log('salud: ' + salud.summary(found))
+    return salud.summary(found)
+
+
+def load_health():
+    try:
+        return json.loads(read_file(SALUD) or '{}')
+    except ValueError:
+        return {}
+
+
 NOCHE = PROFILE + 'noche.json'
 
 
 def nightly():
-    """Lo de cada madrugada (una vez al día, con la caja sin usar): lo nuevo del grupo de Telegram al catálogo y lo
-    de las filas preparado en AllDebrid."""
+    """Lo de cada madrugada (una vez al día, con la caja sin usar): lo nuevo del grupo de Telegram al catálogo, lo
+    de las filas preparado en AllDebrid y el chequeo de que todo funciona (salud.py)."""
     from resources.lib import telegram
     try:
         last = json.loads(read_file(NOCHE) or '{}').get('dia', '')
@@ -804,7 +873,7 @@ def nightly():
         return None
     write_file(NOCHE, json.dumps({'dia': time.strftime('%Y-%m-%d')}))
     out = []
-    for name, job in (('Telegram', lambda: telegram_update(force=True)), ('AllDebrid', prewarm)):
+    for name, job in (('Telegram', lambda: telegram_update(force=True)), ('AllDebrid', prewarm), ('salud', health)):
         try:
             out.append('%s: %s' % (name, job()))
         except Exception as exc:

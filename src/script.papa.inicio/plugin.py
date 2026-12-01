@@ -5,6 +5,7 @@ plugin://script.papa.inicio/?lista=favoritos  los favoritos de Kodi con su fanar
 plugin://script.papa.inicio/?run=<orden>      ejecuta la orden de un favorito que no es carpeta ni vídeo
 plugin://script.papa.inicio/?telegram=actualizar  añade ya al catálogo lo nuevo del grupo de Telegram
 plugin://script.papa.inicio/?precalentar=ya       prepara ya en AllDebrid lo que sale en las filas
+plugin://script.papa.inicio/?salud=ya             comprueba ya que todas las fuentes funcionan
 plugin://script.papa.inicio/?fila=<lista>     una fila de Palantir desde su copia (filas.py)
 plugin://script.papa.inicio/?buscar=<todo|peliculas|series>&q=<texto>  resultados de la lupa (lupa.py; catalogo.py de reserva)
 plugin://script.papa.inicio/?play=<peliculas|series>&tmdb=…  reproduce por Balandro (fichas.py, balandro.py)
@@ -562,12 +563,12 @@ def _telegram_link(tg):
 
 def reproducir(handle, p):
     """?play=: por orden (medido el 25/11/2026):
-    1. lo que AllDebrid ya tenga en 1080p o más de Torrentio (2–4 s);
-    2. PeLiS (lo antiguo y lo nuevo, ya en AllDebrid): aunque tarde en contestar, arranca antes que Telegram, que
-       necesita 10–24 s más para abrir el vídeo (probado: esperar a PeLiS sale mejor que no esperarle);
-    3. el grupo de Telegram (precargado desde el principio); si es de menos de 1080p, AllDebrid prepara por detrás el
-       mejor torrent para la próxima vez;
-    4. Balandro y el catálogo de Palantir; si nada está listo, AllDebrid prepara el mejor torrent y avisa.
+    1. el grupo de Telegram si lo tiene en 1080p o más: con el descifrado nativo abre en ~4 s y se sabe al momento
+       (el catálogo está en la caja), mientras que Torrentio y PeLiS tardan 5–15 s en contestar;
+    2. lo que AllDebrid ya tenga en 1080p o más de Torrentio;
+    3. PeLiS (lo antiguo y lo nuevo, ya en AllDebrid);
+    4. Telegram en menos de 1080p (con aviso; AllDebrid prepara por detrás el mejor torrent para la próxima vez);
+    5. Balandro y el catálogo de Palantir; si nada está listo, AllDebrid prepara el mejor torrent y avisa.
     Sin AllDebrid: Telegram, Balandro tal cual o la ficha del addon de Palantir."""
     kind, tmdb, title, year = p.get('play'), p.get('tmdb', ''), p.get('titulo', ''), p.get('anio', '')
     season, episode = (int(p[k]) if p.get(k, '').isdigit() else None for k in ('t', 'e'))
@@ -576,7 +577,6 @@ def reproducir(handle, p):
     now = time.time()
     playing = {'kind': kind, 'tmdb': tmdb, 'title': title, 'year': year, 'season': season, 'episode': episode,
                'time': now}
-    resolver = _alldebrid()
     tg = _telegram(kind, tmdb, season, episode)  # el catálogo del grupo está en la caja: se sabe al momento
     if tg:
         _telegram_prefetch(tg)
@@ -586,6 +586,11 @@ def reproducir(handle, p):
         _play(handle, dict(playing, fuente=fuente), target, art, info)
 
     tio = []
+    if tg and telegram.has_hd(tg[2]):  # con el descifrado nativo, Telegram abre en ~4 s: sin esperar a nadie
+        direct = _telegram_link(tg)
+        if direct:
+            return play(direct, 'telegram')
+    resolver = _alldebrid()  # cargar ResolveURL cuesta en la caja: solo si Telegram no lo tiene en 1080p
     if resolver:
         _imdb(kind, tmdb)  # una sola consulta a TMDb, que las dos búsquedas de abajo leen ya guardada
         pool = ThreadPoolExecutor(1)  # PeLiS tarda 6–11 s: se le pregunta a la vez que a Torrentio
@@ -795,6 +800,9 @@ def main(argv):
     params = {k: v[0] for k, v in parse_qs((argv[2] if len(argv) > 2 else '').lstrip('?')).items()}
     if params.get('telegram') == 'actualizar':  # lo nuevo del grupo ya, sin esperar a la madrugada
         ks.notify('Telegram: %s' % (ks.telegram_update(force=True) or 'no se pudo actualizar'), 8000)
+        return
+    if params.get('salud') == 'ya':  # el chequeo de las fuentes, ya
+        ks.notify('Kodi de Papá: %s' % ks.health(), 10000)
         return
     if params.get('precalentar') == 'ya':  # lo de las filas, preparado ya en AllDebrid
         ks.notify('AllDebrid: %s' % (ks.prewarm() or 'no se pudo'), 8000)
