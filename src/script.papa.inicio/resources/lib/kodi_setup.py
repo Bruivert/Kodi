@@ -563,6 +563,22 @@ def apply_skin_config():
     return copied
 
 
+def restore_skin():
+    """Vuelve a poner Arctic Fuse 3 (guardia.py), acepta la pregunta «¿Desea mantener el skin?» y deja el menú
+    pendiente de rehacer: al volver de otra skin, AF3 llega sin sus ajustes (1/12/2026)."""
+    import threading
+    log('la skin era %s: se vuelve a poner %s' % (xbmc.getSkinDir(), SKIN))
+    threading.Thread(target=set_skin, args=(SKIN,), name='papa-skin', daemon=True).start()
+    monitor = xbmc.Monitor()
+    for _ in range(40):
+        if xbmc.getCondVisibility('Window.IsActive(yesnodialog)'):
+            xbmc.executebuiltin('SendClick(11)')  # «Sí»
+            break
+        if monitor.waitForAbort(0.5):
+            return
+    set_pending(True)
+
+
 def finish_pending(wait=lambda: False):
     """Monta el menú que dejó pendiente el asistente en cuanto AF3 ha arrancado.
     True = montado, False = falló la copia (sigue pendiente), None = nada que hacer todavía.

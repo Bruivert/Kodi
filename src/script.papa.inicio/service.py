@@ -9,7 +9,7 @@ import xbmcgui
 import xbmcvfs
 
 from resources.lib import kodi_setup as ks
-from resources.lib import arte_deportes, catalogo, filas, fondo, historial, patches, pegar, salud, trailers
+from resources.lib import arte_deportes, catalogo, filas, fondo, historial, patches, pegar, salud, trailers, guardia
 from resources.lib.trailer_service import LogWatch, TrailerAutoplay
 
 
@@ -212,6 +212,10 @@ def main():
     # preparado en AllDebrid (precalentar.py).
     telegram_job = fondo.Every(ks.nightly, 1800, lambda: xbmc.getCondVisibility(
         'System.IdleTime(600) + !Player.HasMedia'), time.time)
+    # Que la caja no se quede con otra skin (guardia.py): tras una actualización de AF3, Kodi puede dejar Estuary.
+    skin_guard = guardia.SkinGuard(xbmc.getSkinDir, ks.SKIN, lambda: xbmc.getCondVisibility(
+        'System.AddonIsEnabled(%s)' % ks.SKIN), lambda: xbmc.getCondVisibility(
+        '!Player.HasMedia + !System.HasActiveModalDialog'), ks.restore_skin, time.time)
     # Si el chequeo de la madrugada encontró algo roto, un aviso en la tele una vez al día, de día y en el menú.
     aviso = salud.Notice(ks.load_health, lambda text: ks.notify(text, 15000), lambda: xbmc.getCondVisibility(
         'Window.IsActive(home) + !Player.HasMedia + !System.HasActiveModalDialog'), time.time)
@@ -245,6 +249,10 @@ def main():
                 ks.log('el menú no se copió (intento %d)' % fallos)
                 if fallos == 3:
                     ks.notify('No se pudo montar el menú. Reinicia Kodi.', 8000)
+        try:
+            skin_guard.tick()
+        except Exception as exc:
+            ks.log('skin: %s' % exc)
         try:
             aviso.tick()
         except Exception as exc:
