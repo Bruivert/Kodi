@@ -220,6 +220,8 @@ def skin_builtins(rutas, preset_folder, now, first_run=False):
     out = list(AF3_FIRST_RUN) if first_run else []
     # AF3 guarda "$LOCALIZE[10000]" sin traducir y el menú lo enseña tal cual.
     out.append('Skin.SetString(HomeSwitcher.Home.Name,Inicio)')
+    # Con el modo del Inicio vacío (AF3 recién reiniciada, 1/12/2026) solo sale el destacado, sin filas debajo.
+    out.append('Skin.SetString(HomeSwitcher.Home.Mode,Standard)')
     for win, kind, mode in HUB_TYPES:
         out += ['Skin.SetString(HomeSwitcher.%s.Type,%s)' % (win, kind),
                 'Skin.SetString(HomeSwitcher.%s.Mode,%s)' % (win, mode)]

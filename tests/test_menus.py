@@ -168,6 +168,7 @@ def test_builtins_never_reset_switches():
 def test_builtins_name_home_inicio():
     # AF3 guarda "$LOCALIZE[10000]" tal cual y lo enseña así en el menú.
     assert 'Skin.SetString(HomeSwitcher.Home.Name,Inicio)' in m.skin_builtins(RUTAS, 'x/', 'now')
+    assert 'Skin.SetString(HomeSwitcher.Home.Mode,Standard)' in m.skin_builtins(RUTAS, 'x/', 'now')  # o no hay filas
 
 
 def test_builtins_finish_af3_first_run_only_when_it_did_not():
