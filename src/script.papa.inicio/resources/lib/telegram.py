@@ -152,8 +152,10 @@ def media_url(base_url, peer, cursor=None, n=PAGE):
 
 
 def due(now, last_day, hours=UPDATE_HOURS):
-    """¿Toca actualizar? Una vez al día, de madrugada. now: time.struct_time; last_day: 'AAAA-MM-DD' o ''."""
-    return hours[0] <= now.tm_hour < hours[1] and last_day != '%04d-%02d-%02d' % now[:3]
+    """¿Toca actualizar? Una vez al día: desde las 3 de la madrugada, y si a esa hora la caja estaba apagada o sin
+    internet, en cuanto esté libre (8/12/2026: dos días sin catálogo nuevo por eso). now: time.struct_time;
+    last_day: 'AAAA-MM-DD' del último día hecho, o ''."""
+    return now.tm_hour >= hours[0] and last_day != '%04d-%02d-%02d' % now[:3]
 
 
 def new_videos(fetch, base_url, peer, since, max_pages=MAX_PAGES):

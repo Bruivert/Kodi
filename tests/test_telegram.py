@@ -75,7 +75,10 @@ def test_update_only_once_a_day_at_night():
     import time as _t
     night = _t.struct_time((2026, 11, 25, 4, 0, 0, 2, 329, -1))
     day = _t.struct_time((2026, 11, 25, 15, 0, 0, 2, 329, -1))
-    assert tg.due(night, '2026-11-24') and not tg.due(night, '2026-11-25') and not tg.due(day, '')
+    early = _t.struct_time((2026, 11, 25, 1, 0, 0, 2, 329, -1))
+    assert tg.due(night, '2026-11-24') and not tg.due(night, '2026-11-25')
+    assert tg.due(day, '2026-11-23') and tg.due(day, '')  # la madrugada se perdió: en cuanto esté libre
+    assert not tg.due(day, '2026-11-25') and not tg.due(early, '2026-11-24')  # antes de las 3, a esperar
 
 
 def test_new_videos_stop_at_what_is_known():
