@@ -684,6 +684,9 @@ def telegram_update(force=False):
         token, peer, key = read_file(telegram.TOKEN).strip(), telegram.peer(path), setting('tmdb_key')
         if not (token and peer and key):
             return None
+        if not _json_get(telegram.base(token) + '/api/status').get('authorized'):
+            log('Telegram no responde: el catálogo se actualizará más tarde')
+            return None  # sin red o sin sesión: no se da el día por hecho
         since = telegram_idx.last_msg(db)
         items = telegram.new_videos(lambda url: json.loads(fetch_text(url) or '{}'), telegram.base(token), peer, since)
         temas = telegram_idx.topics(db)
@@ -871,13 +874,16 @@ def nightly():
         last = ''
     if not telegram.due(time.localtime(), last):
         return None
-    write_file(NOCHE, json.dumps({'dia': time.strftime('%Y-%m-%d')}))
-    out = []
+    out, done = [], False
     for name, job in (('Telegram', lambda: telegram_update(force=True)), ('AllDebrid', prewarm), ('salud', health)):
         try:
-            out.append('%s: %s' % (name, job()))
+            result = job()
+            out.append('%s: %s' % (name, result))
+            done = done or (name == 'Telegram' and result is not None)
         except Exception as exc:
             log('%s de madrugada: %s' % (name, exc))
+    if done:  # si Telegram no respondió, se vuelve a intentar a la media hora (con la caja libre)
+        write_file(NOCHE, json.dumps({'dia': time.strftime('%Y-%m-%d')}))
     return ' · '.join(out)
 
 
