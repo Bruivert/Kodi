@@ -27,3 +27,23 @@ def test_nothing_to_do_with_our_skin_or_if_it_is_not_installed():
     g.tick()
     state['now'] = 500.0
     assert not g.tick() and restored == []  # AF3 no está (o desactivada): no se puede volver
+
+
+def test_opens_home_when_kodi_is_left_without_any_screen():
+    # 17/12/2026: tras actualizarse AF3 (3.8.3) Kodi cargó la skin y no abrió ninguna pantalla: 9 horas en negro.
+    state = {'window': '', 'idle': False, 'now': 0.0}
+    opened = []
+    g = guardia.WindowGuard(lambda: state['window'], lambda: state['idle'], lambda: opened.append(state['now']),
+                            lambda: state['now'])
+    assert not g.tick()  # puede estar cargando la skin
+    state['now'] = 130.0
+    assert not g.tick()  # pasado el margen, pero algo suena o hay un diálogo
+    state['idle'] = True
+    assert g.tick() and opened == [130.0]
+    state['now'] = 200.0
+    assert not g.tick()  # no insiste enseguida
+    state['window'] = 'Home.xml'
+    state['now'] = 900.0
+    assert not g.tick() and opened == [130.0]  # con pantalla no hace nada
+    state['window'], state['now'] = '', 1000.0
+    assert not g.tick()  # vuelve a esperar el margen entero

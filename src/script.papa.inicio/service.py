@@ -216,6 +216,11 @@ def main():
     skin_guard = guardia.SkinGuard(xbmc.getSkinDir, ks.SKIN, lambda: xbmc.getCondVisibility(
         'System.AddonIsEnabled(%s)' % ks.SKIN), lambda: xbmc.getCondVisibility(
         '!Player.HasMedia + !System.HasActiveModalDialog'), ks.restore_skin, time.time)
+    # Que Kodi no se quede sin pantalla (guardia.py): el 17/12/2026, al actualizarse AF3, cargó la skin y no abrió nada.
+    window_guard = guardia.WindowGuard(lambda: xbmc.getInfoLabel('Window.Property(xmlfile)'),
+                                       lambda: xbmc.getCondVisibility('!Player.HasMedia + !System.HasActiveModalDialog'),
+                                       lambda: (ks.log('Kodi sin pantalla: se abre el Inicio'),
+                                                xbmc.executebuiltin('ActivateWindow(home)')), time.time)
     # Si el chequeo de la madrugada encontró algo roto, un aviso en la tele una vez al día, de día y en el menú.
     aviso = salud.Notice(ks.load_health, lambda text: ks.notify(text, 15000), lambda: xbmc.getCondVisibility(
         'Window.IsActive(home) + !Player.HasMedia + !System.HasActiveModalDialog'), time.time)
@@ -251,6 +256,7 @@ def main():
                     ks.notify('No se pudo montar el menú. Reinicia Kodi.', 8000)
         try:
             skin_guard.tick()
+            window_guard.tick()
         except Exception as exc:
             ks.log('skin: %s' % exc)
         try:

@@ -32,3 +32,31 @@ class SkinGuard(object):
         self.last_try = now
         self.restore()
         return True
+
+
+class WindowGuard(object):
+    """Que Kodi no se quede sin pantalla (17/12/2026).
+
+    De madrugada Kodi actualizó AF3 (3.8.3), quitó la skin, cargó la nueva y no volvió a abrir ninguna ventana: la
+    tele enseñó solo el fondo (y el aviso de TMDb Helper sincronizando) hasta que alguien lo miró, 9 horas después.
+    Si no hay ventana durante un rato, se abre el Inicio. Solo sin nada sonando ni diálogos abiertos.
+    window() da el archivo de la ventana actual ('' si no hay ninguna)."""
+
+    def __init__(self, window, idle, open_home, clock, grace=GRACE, again=AGAIN):
+        self.window, self.idle, self.open_home, self.clock = window, idle, open_home, clock
+        self.grace, self.again = grace, again
+        self.empty_since, self.last_try = None, -again
+
+    def tick(self):
+        """True si ha abierto el Inicio."""
+        now = self.clock()
+        if self.window():
+            self.empty_since = None
+            return False
+        if self.empty_since is None:
+            self.empty_since = now
+        if now - self.empty_since < self.grace or now - self.last_try < self.again or not self.idle():
+            return False
+        self.last_try = now
+        self.open_home()
+        return True
