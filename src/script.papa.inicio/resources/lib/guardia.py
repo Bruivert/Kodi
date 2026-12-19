@@ -34,12 +34,18 @@ class SkinGuard(object):
         return True
 
 
+# Cuándo puede abrir el Inicio la guardia de pantalla: basta con que nadie toque el mando en un minuto. No mira si
+# suena algo: el 19/12/2026 un capítulo en pausa toda la noche (cuenta como Player.HasMedia) la dejó parada.
+WINDOW_IDLE = 'System.IdleTime(60)'
+
+
 class WindowGuard(object):
     """Que Kodi no se quede sin pantalla (17/12/2026).
 
     De madrugada Kodi actualizó AF3 (3.8.3), quitó la skin, cargó la nueva y no volvió a abrir ninguna ventana: la
     tele enseñó solo el fondo (y el aviso de TMDb Helper sincronizando) hasta que alguien lo miró, 9 horas después.
-    Si no hay ventana durante un rato, se abre el Inicio. Solo sin nada sonando ni diálogos abiertos.
+    Si no hay ventana durante un rato, se abre el Inicio, aunque haya un vídeo en pausa (19/12: pasó con uno así;
+    el vídeo sigue en pausa detrás). Solo si nadie está usando el mando (WINDOW_IDLE).
     window() da el archivo de la ventana actual ('' si no hay ninguna)."""
 
     def __init__(self, window, idle, open_home, clock, grace=GRACE, again=AGAIN):

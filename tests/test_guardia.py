@@ -47,3 +47,11 @@ def test_opens_home_when_kodi_is_left_without_any_screen():
     assert not g.tick() and opened == [130.0]  # con pantalla no hace nada
     state['window'], state['now'] = '', 1000.0
     assert not g.tick()  # vuelve a esperar el margen entero
+
+
+def test_window_guard_does_not_wait_for_a_paused_video():
+    # 19/12/2026: un capítulo se quedó en pausa toda la noche; AF3 se actualizó (3.8.6) y Kodi se quedó sin pantalla.
+    # La guardia esperaba a que no sonara nada (!Player.HasMedia) y un vídeo en pausa cuenta como sonando: no actuó.
+    # Sin pantalla no hay vídeo que proteger; basta con que nadie esté usando el mando.
+    assert 'Player' not in guardia.WINDOW_IDLE
+    assert 'System.IdleTime' in guardia.WINDOW_IDLE

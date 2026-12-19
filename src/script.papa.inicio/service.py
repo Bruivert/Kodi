@@ -218,7 +218,7 @@ def main():
         '!Player.HasMedia + !System.HasActiveModalDialog'), ks.restore_skin, time.time)
     # Que Kodi no se quede sin pantalla (guardia.py): el 17/12/2026, al actualizarse AF3, cargó la skin y no abrió nada.
     window_guard = guardia.WindowGuard(lambda: xbmc.getInfoLabel('Window.Property(xmlfile)'),
-                                       lambda: xbmc.getCondVisibility('!Player.HasMedia + !System.HasActiveModalDialog'),
+                                       lambda: xbmc.getCondVisibility(guardia.WINDOW_IDLE),
                                        lambda: (ks.log('Kodi sin pantalla: se abre el Inicio'),
                                                 xbmc.executebuiltin('ActivateWindow(home)')), time.time)
     # Si el chequeo de la madrugada encontró algo roto, un aviso en la tele una vez al día, de día y en el menú.
