@@ -5,10 +5,12 @@ import re
 
 MARK = 'script.papa.inicio'
 
-# YouTube 7.4.4: Google corta con 403 los vídeos que pide con el cliente ANDROID_VR y la imagen se congela.
-# Sin ese cliente usa los otros (testsuite) y los tráileres suenan enteros. Incidencia #1483 del addon.
+# YouTube 7.4.4: en noviembre de 2026 Google cortaba con 403 lo pedido con el cliente ANDROID_VR y el asistente lo
+# desactivó (incidencia #1483 del addon). Desde diciembre de 2026 YouTube contesta «Sign in to confirm you're not a bot»
+# a todo cliente sin sesión que salga de la caja; con la sesión iniciada en el addon, el único que da el vídeo es
+# ANDROID_VR con su acceso «vr». Ahora el arreglo se deshace: el archivo vuelve a como venía.
 YOUTUBE_FILE = 'resources/lib/youtube_plugin/youtube/client/player_client.py'
-YOUTUBE_BROKEN = ('7.4.4',)
+YOUTUBE_PATCHED = ('7.4.4',)
 _YOUTUBE_OLD = "('auth_enabled|no_kids|av1|vp9.2|avc1|surround_sound', (\n                'android_vr',\n"
 _YOUTUBE_NEW = ("('auth_enabled|no_kids|av1|vp9.2|avc1|surround_sound', (\n"
                 "                # 'android_vr',  # disabled by script.papa.inicio: GVS 403"
@@ -100,14 +102,14 @@ class PatchKeeper(object):
             self.reload_skin()
 
 
-def youtube_needs_patch(version):
-    return version in YOUTUBE_BROKEN
+def youtube_was_patched(version):
+    return version in YOUTUBE_PATCHED
 
 
-def patch_youtube(text):
-    if text.count(_YOUTUBE_OLD) != 1:
+def unpatch_youtube(text):
+    if text.count(_YOUTUBE_NEW) != 1:
         return None
-    return text.replace(_YOUTUBE_OLD, _YOUTUBE_NEW)
+    return text.replace(_YOUTUBE_NEW, _YOUTUBE_OLD)
 
 
 def patch_af3_rows(text):

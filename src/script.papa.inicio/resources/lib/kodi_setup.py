@@ -195,7 +195,10 @@ def ask_keys():
 #   una descarga y el siguiente no arrancaba. Redirigido, Kodi lo descarga directamente de Google.
 YOUTUBE_SETTINGS = (('youtube.language', 'es', lambda v: v[:2] == 'es'),
                     ('youtube.region', 'ES', lambda v: v == 'ES'),
-                    ('youtube.http.stream_redirect', 'true', lambda v: v == 'true'))
+                    ('youtube.http.stream_redirect', 'true', lambda v: v == 'true'),
+                    # Con la sesión iniciada (sin ella YouTube dice «no eres un bot»), que los tráileres no se apunten
+                    # en el historial de la cuenta.
+                    ('kodion.history.remote', 'false', lambda v: v == 'false'))
 
 
 def apply_youtube_settings():
@@ -607,7 +610,7 @@ def set_pending(flag):
 
 # (addon, archivo dentro del addon, arreglo, ¿lo necesita esta versión?)
 PATCHES = [
-    (YOUTUBE, patches.YOUTUBE_FILE, patches.patch_youtube, patches.youtube_needs_patch),
+    (YOUTUBE, patches.YOUTUBE_FILE, patches.unpatch_youtube, patches.youtube_was_patched),
     (SKIN, patches.AF3_FILE, patches.patch_af3_rows, lambda version: True),
     (SKIN, patches.AF3_HOME_FILE, patches.patch_af3_search, lambda version: True),
     (SKIN, patches.AF3_STRINGS_FILE, patches.patch_af3_strings, lambda version: True),
