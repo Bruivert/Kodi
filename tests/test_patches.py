@@ -33,29 +33,29 @@ AF3 = """                            <!-- Widgets Groups -->
 """
 
 
-def test_youtube_patch_only_disables_the_android_vr_client():
-    new = pt.patch_youtube(YOUTUBE)
-    assert new is not None
-    removed = [line for line in YOUTUBE.splitlines() if line not in new.splitlines()]
-    assert removed == ["                'android_vr',"]
-    assert "                # 'android_vr',  # disabled by script.papa.inicio" in new
-    assert "                'android_testsuite_params'," in new
-    assert len(new.splitlines()) == len(YOUTUBE.splitlines())  # el grupo queda vacío y el addon lo salta
+# Como lo dejaban las versiones 1.0.3–1.0.24 del asistente: el cliente android_vr comentado.
+YOUTUBE_PATCHED = YOUTUBE.replace(
+    "                'android_vr',\n",
+    "                # 'android_vr',  # disabled by script.papa.inicio: GVS 403 (plugin.video.youtube issue 1483)\n")
 
 
-def test_youtube_patch_is_applied_once():
-    assert pt.patch_youtube(pt.patch_youtube(YOUTUBE)) is None
+def test_youtube_gets_the_android_vr_client_back():
+    # Desde dic. 2026 YouTube pide «no eres un bot» a todo cliente sin sesión; con la sesión iniciada en el addon
+    # solo android_vr (con su acceso «vr») da el vídeo. El arreglo de noviembre lo impedía.
+    assert YOUTUBE_PATCHED != YOUTUBE
+    assert pt.unpatch_youtube(YOUTUBE_PATCHED) == YOUTUBE
 
 
-def test_youtube_patch_leaves_other_code_alone():
-    assert pt.patch_youtube(YOUTUBE.replace("'android_vr'", "'android_vr_2'")) is None
-    assert pt.patch_youtube('') is None
+def test_youtube_unpatch_only_touches_our_line():
+    assert pt.unpatch_youtube(YOUTUBE) is None  # ya está como venía
+    assert pt.unpatch_youtube(YOUTUBE_PATCHED.replace('script.papa.inicio', 'otro')) is None
+    assert pt.unpatch_youtube('') is None
 
 
-def test_youtube_patch_only_for_the_broken_version():
-    assert pt.youtube_needs_patch('7.4.4')
-    assert not pt.youtube_needs_patch('7.4.5')
-    assert not pt.youtube_needs_patch('')
+def test_youtube_unpatch_only_for_the_version_we_patched():
+    assert pt.youtube_was_patched('7.4.4')
+    assert not pt.youtube_was_patched('7.4.5')
+    assert not pt.youtube_was_patched('')
 
 
 def test_af3_patch_fades_both_row_groups_while_our_trailer_plays():

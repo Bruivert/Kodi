@@ -167,7 +167,7 @@ def test_service_starts_even_without_requests_module(monkeypatch):
 
 
 from resources.lib import patches as pt  # noqa: E402
-from tests.test_patches import AF3, YOUTUBE  # noqa: E402
+from tests.test_patches import AF3, YOUTUBE, YOUTUBE_PATCHED  # noqa: E402
 
 YT_PATH = 'special://home/addons/plugin.video.youtube/' + pt.YOUTUBE_FILE
 AF3_PATH = 'special://home/addons/skin.arctic.fuse.3/' + pt.AF3_FILE
@@ -185,13 +185,13 @@ def fake_addons(monkeypatch, files, versions):
 
 
 def test_apply_patches_fixes_youtube_and_skin_keeping_the_originals(monkeypatch):
-    files = {YT_PATH: YOUTUBE, AF3_PATH: AF3}
+    files = {YT_PATH: YOUTUBE_PATCHED, AF3_PATH: AF3}
     written = fake_addons(monkeypatch, files, {'plugin.video.youtube': '7.4.4', 'skin.arctic.fuse.3': '3.5.2'})
     assert ks.apply_patches() == ['plugin.video.youtube', 'skin.arctic.fuse.3']
-    assert written[YT_PATH] == pt.patch_youtube(YOUTUBE)
+    assert written[YT_PATH] == YOUTUBE  # android_vr vuelve
     assert written[AF3_PATH] == pt.patch_af3_rows(AF3)
     backups = {p: t for p, t in written.items() if p.startswith(ks.BACKUP)}
-    assert sorted(backups.values()) == sorted([YOUTUBE, AF3])
+    assert sorted(backups.values()) == sorted([YOUTUBE_PATCHED, AF3])
     assert any('plugin.video.youtube-7.4.4' in p for p in backups)
     assert ks.apply_patches() == []  # ya aplicados: no se toca nada más
 
@@ -300,8 +300,18 @@ def test_youtube_sends_video_straight_from_google_so_stopping_a_trailer_is_insta
     assert values['youtube.http.stream_redirect'] == 'true'
 
 
+def test_youtube_never_sends_trailers_to_the_account_history(monkeypatch):
+    # Con la sesión iniciada (para pasar el «no eres un bot»), los tráileres no deben llenar el historial de la cuenta.
+    values = {'youtube.language': 'es', 'youtube.region': 'ES', 'youtube.http.stream_redirect': 'true',
+              'kodion.history.remote': 'true'}
+    fake_youtube(monkeypatch, values)
+    assert ks.apply_youtube_settings()
+    assert values['kodion.history.remote'] == 'false'
+
+
 def test_youtube_settings_leave_a_ready_or_missing_addon_alone(monkeypatch):
-    values = {'youtube.language': 'es', 'youtube.region': 'ES', 'youtube.http.stream_redirect': 'true'}
+    values = {'youtube.language': 'es', 'youtube.region': 'ES', 'youtube.http.stream_redirect': 'true',
+              'kodion.history.remote': 'false'}
     fake_youtube(monkeypatch, values)
     assert not ks.apply_youtube_settings()
     fake_youtube(monkeypatch, {}, installed=False)
