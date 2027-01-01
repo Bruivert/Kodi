@@ -107,7 +107,7 @@ def versions(path, kind, tmdb, season=None, episode=None):
                  **({'parts': parts[v['msg']]} if len(parts.get(v['msg'], [])) > 1 else {})) for v in found]
 
 
-def newest(path, kind, limit=NEWEST, since=None):
+def newest(path, kind, limit=NEWEST, since=None, offset=0):
     """Lo último que se ha subido al grupo, sin repetir título (since: solo de ese año en adelante), en la forma de
     un resultado de TMDb (lo que espera lupa.to_items: póster, fondo, sinopsis…). Los mensajes de Telegram van
     numerados por orden de subida. Las filas son el escaparate: solo títulos con alguna versión de 1080p o más
@@ -120,8 +120,8 @@ def newest(path, kind, limit=NEWEST, since=None):
         rows = db.execute('SELECT t.tmdb, t.titulo, t.año, t.poster, t.fondo, t.sinopsis, t.nota FROM titulos t '
                           "JOIN (SELECT tmdb, MAX(msg) AS ultimo FROM %s WHERE calidad IN ('1080p', '4K') GROUP BY tmdb) v "
                           'ON v.tmdb = t.tmdb '
-                          'WHERE t.tipo = ? AND t.año >= ? ORDER BY v.ultimo DESC LIMIT ?' % table,
-                          (tipo, since or 0, limit)).fetchall()
+                          'WHERE t.tipo = ? AND t.año >= ? ORDER BY v.ultimo DESC LIMIT ? OFFSET ?' % table,
+                          (tipo, since or 0, limit, offset)).fetchall()
     except sqlite3.Error:
         return []
     finally:

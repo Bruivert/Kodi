@@ -26,7 +26,8 @@ SEARCH_WIDGETS = [
 # 8: también las filas de Deportes desde la copia (cada 15 min).
 # 9: guarda la búsqueda "Por título" de Palantir (la lupa, buscar.py).
 # 10: la lupa abre la búsqueda de AF3 con Películas y Series del catálogo de Palantir.
-MENU_VERSION = 10
+# 11: Inicio con «Estrenos de PeLiS» y «Novedades con nota 7 o más» (IMDb, últimos 3 años); cada fila con «Ver más».
+MENU_VERSION = 11
 # Kodi recarga las filas "sin orden" cada vez que empieza o acaba cualquier reproducción (para actualizar lo
 # visto). Con las de Palantir eso ocupaba Python 15 s tras cada tráiler y el siguiente esperaba. Con un orden fijo
 # no las recarga; "track" no cambia nada en películas y series (todas valen 0) y se respeta el orden de Palantir.
@@ -65,6 +66,7 @@ HUB_TYPES = [
     ('1108', 'Addons', 'Wall'), ('1109', 'Custom', 'Standard'),
 ]
 
+SOLO = '&solo=1'  # el destacado, sin el «Ver más» del final de la fila (rapido.py)
 SPOTLIGHT_KEYS = ['Path', 'Target', 'Label', 'SortMethod', 'SortOrder', 'Limit']
 
 # Lo que hace AF3 en su primer arranque (shortcuts/skinvariables-startup.json), menos abrir su asistente y poner
@@ -180,6 +182,8 @@ def build_preset(rutas):
     home = []
     if 'estrenos' in pel:
         home.append(_row('Estrenos', pel['estrenos']['path'], 'Poster'))
+        home.append(_row('Estrenos de PeLiS', fila_url('peliculas.pelis'), 'Poster'))
+        home.append(_row('Novedades con nota 7 o más', fila_url('peliculas.top'), 'Poster'))
     serie_nueva = _first(ser, 'novedades', 'emision')
     if serie_nueva:
         home.append(_row('Series nuevas', serie_nueva['path'], 'Poster'))
@@ -208,7 +212,7 @@ def _named(group, *choices):
 def _spotlight(window, item, label):
     out = ['Skin.Reset(HomeSwitcher.%s.Spotlight.%s)' % (window, k) for k in SPOTLIGHT_KEYS]
     if item:
-        out += ['Skin.SetString(HomeSwitcher.%s.Spotlight.Path,%s)' % (window, _quote(item['path'])),
+        out += ['Skin.SetString(HomeSwitcher.%s.Spotlight.Path,%s)' % (window, _quote(item['path'] + SOLO)),
                 'Skin.SetString(HomeSwitcher.%s.Spotlight.Target,videos)' % window,
                 'Skin.SetString(HomeSwitcher.%s.Spotlight.Label,%s)' % (window, label)]
     return out

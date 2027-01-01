@@ -31,6 +31,7 @@ ARTE = PROFILE + 'arte_deportes.json'  # fanart de TheSportsDB para Deportes (ar
 INTENTOS = PROFILE + 'intentos.json'  # última fuente probada por ficha y si arrancó (balandro.pick)
 CALIDADES = PROFILE + 'calidades.json'  # calidad de cada página de PasateATorrent (calidad.py)
 BALANDRO = 'plugin.video.balandro'
+DONTORRENT_PY = 'special://home/addons/%s/channels/dontorrents.py' % BALANDRO
 TELEGRAM_ADDON = 'plugin.video.telegram'
 CATALOGO = PROFILE + 'catalogo.db'  # índice de títulos de Palantir para la lupa (catalogo.py)
 TELEGRAM = PROFILE + 'telegram.db'  # vídeos del grupo de Telegram por película/capítulo (telegram.py)
@@ -38,7 +39,7 @@ TELEGRAM = PROFILE + 'telegram.db'  # vídeos del grupo de Telegram por películ
 PALANTIR_DB = ('special://home/addons/plugin.video.palantir3/moria.cm3',
                'special://profile/addon_data/script.module/settings.xml')
 MENU_VERSION_FILE = PROFILE + 'menu_version'
-# Donde BlackGhost guarda el código con el que entra sin preguntarlo (lo lee aunque sea uno temporal, como "n17").
+# Donde BlackGhost guarda el código con el que entra sin preguntarlo (lo lee aunque sea uno temporal, como "x99").
 BG_CODE_FILE = 'special://profile/addon_data/plugin.video.blackghost/codeservernew.txt'
 INFORME = 'informe-kodi.txt'
 NODES = 'special://profile/addon_data/script.skinvariables/nodes/%s/' % SKIN
@@ -170,7 +171,7 @@ def ensure_spanish():
 KEYS = [
     ('omdb_key', 'Clave de OMDb (para la nota de IMDb). Vacío = saltar'),
     ('tmdb_key', 'Clave de TMDb v3 (para los tráileres de España). Vacío = saltar'),
-    ('bg_codigo', 'Código de BlackGhost (sale en su Telegram, p. ej. n17). Vacío = saltar'),
+    ('bg_codigo', 'Código de BlackGhost (sale en su Telegram, p. ej. x99). Vacío = saltar'),
 ]
 
 
@@ -239,6 +240,8 @@ def load_rutas():
         return {}
     if rutas:
         rutas['balandro'] = has_addon(BALANDRO)
+        if rutas['balandro']:
+            rutas['dontorrent'] = balandro.channel_host(read_file(DONTORRENT_PY))
     return rutas
 
 
@@ -504,7 +507,12 @@ def refresh_menu_if_outdated():
     pal = discover.discover_palantir(list_dir, find_addon, lambda title, labels: -1)  # sin preguntar nada
     changed = False
     if pal and (pal.get('peliculas') or pal.get('series')):
-        rutas['palantir'], changed = pal, True
+        old = rutas.get('palantir') or {}
+        # Lo que ya no se encuentra se queda: son las claves de las filas, aunque Palantir esté cerrado.
+        kept = {g: {k: v for k, v in (old.get(g) or {}).items() if not discover.needs_trakt(v.get('label'))}
+                for g in filas.GROUPS}
+        rutas['palantir'] = dict(pal, **{g: dict(kept[g], **(pal.get(g) or {})) for g in filas.GROUPS})
+        changed = True
     bg = _discover_blackghost_quietly()
     if bg:
         rutas['blackghost'], changed = bg, True
@@ -739,12 +747,9 @@ def _alldebrid_api():
 
 
 def _row_tmdbs(key, kind):
-    from resources.lib import telegram
-    items = balandro.fila(key, (load_fila(key) or {}).get('items') or []) if key in balandro.FILAS else []
-    ids = [str((i.get('uniqueids') or {}).get('tmdb') or '') for i in items]
-    year = time.localtime().tm_year
-    since = year - 1 if key == 'peliculas.estrenos' else None
-    ids += [str(r['id']) for r in telegram.newest(xbmcvfs.translatePath(TELEGRAM), kind, since=since)]
+    """Los ids de lo que se ve en una fila (componer.py), en su orden."""
+    from resources.lib import listas, rapido
+    ids = [listas.tmdb_of(i) for i in (rapido.read_json(rapido.LISTAS + key + '.json') or {}).get('items') or []]
     return [i for i in ids if i.isdigit()]
 
 
@@ -819,6 +824,28 @@ def _ok(url, must=''):
     return bool(text) and must in text
 
 
+# Un título que cada web tiene seguro, buscado como al pulsar Reproducir.
+BALANDRO_PROBES = {'PasateATorrent': ('peliculas', 'Gladiator', 'pasateatorrent'),
+                   'DonTorrent': ('series', 'Reacher', 'dontorrents')}
+
+
+def _balandro_finds(kind, title, channel):
+    for _ in range(2):  # un fallo suelto no es una avería
+        files = fetch_row(balandro.search_url(kind, title, channel))
+        if files and not balandro.no_results(files):
+            return True
+    return False
+
+
+def _bg_code_ok():
+    """True/False según BlackGhost dé por bueno el código guardado; None si no hay código o no contesta."""
+    from urllib.parse import quote
+    code = setting('bg_codigo').strip()
+    found = re.search(r'<status>(\w+)', fetch_text('http://addonbg.co/addon/valida.php?codigo=' + quote(code))
+                      ) if code else None
+    return found.group(1).startswith('valid') if found else None
+
+
 def health():
     """Comprueba todas las fuentes (salud.py) y guarda el resultado en salud.json. Devuelve el resumen."""
     import sqlite3
@@ -838,6 +865,16 @@ def health():
             log('salud AllDebrid: %s' % type(exc).__name__)
     base = setting(pegar.SETTING)
     checks['pelis'] = _ok(base + '/manifest.json', '"id"') if base else None  # la dirección nunca va al log
+    if checks['pelis']:  # que además dé enlaces (Gladiator, que los tiene siempre)
+        from resources.lib import pelis
+        checks['pelis_enlaces'] = bool(_json_get(pelis.stream_url(base, 'peliculas', 'tt0172495')).get('streams'))
+    checks['blackghost'] = _bg_code_ok()
+    rutas = load_rutas()
+    if rutas.get('balandro'):
+        checks['balandro'] = {name: _balandro_finds(*probe) for name, probe in BALANDRO_PROBES.items()}
+        index, now = load_fila_index(), time.time()
+        checks['filas'] = {key: (now - (index.get(key) or {}).get('time', 0)) / 86400.0
+                           for key in filas.row_paths(rutas) if not key.startswith('deportes.')}
     checks['torrentio'] = _ok(torrentio.BASE + 'manifest.json', '"id"')
     key = setting('tmdb_key')
     checks['tmdb'] = _ok('https://api.themoviedb.org/3/configuration?api_key=' + key, 'images') if key else False

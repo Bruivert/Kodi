@@ -9,6 +9,7 @@ import time
 
 AD_WARN_DAYS = 7  # avisar cuando a AllDebrid le queden estos días o menos
 CATALOG_DAYS = 3  # el catálogo de Telegram se actualiza cada noche: a los 3 días sin hacerlo, algo pasa
+ROW_DAYS = 1.5  # las listas de Balandro se renuevan cada hora
 NOTICE_HOURS = (9, 22)  # el aviso en la tele, solo de día
 
 
@@ -33,6 +34,15 @@ def problems(checks, now):
             out.append('AllDebrid caduca en %d días' % max(days, 0))
     if checks.get('pelis') is False:
         out.append('PeLiS no responde')
+    elif checks.get('pelis_enlaces') is False:
+        out.append('PeLiS responde, pero no da enlaces')
+    if checks.get('blackghost') is False:
+        out.append('Deportes: el código de BlackGhost ha caducado, hay que poner el nuevo')
+    out += ['Balandro: %s no da resultados' % name for name, ok in sorted((checks.get('balandro') or {}).items())
+            if not ok]
+    old = [key for key, days in (checks.get('filas') or {}).items() if days >= ROW_DAYS]
+    if old:
+        out.append('%d listas de Balandro llevan más de un día sin renovarse' % len(old))
     if checks.get('torrentio') is False:
         out.append('Torrentio no responde')
     if checks.get('tmdb') is False:

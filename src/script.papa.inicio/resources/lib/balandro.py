@@ -12,6 +12,7 @@ Puro: las búsquedas y los datos de los canales llegan de fuera.
 """
 import base64
 import json
+import re
 from urllib import parse
 
 from resources.lib import calidad
@@ -133,7 +134,8 @@ RECIENTES = {'peliculas': {'channel': 'pasateatorrent', 'action': 'list_all', 's
 # DonTorrent «Series HD» (23/11/2026: 110 temporadas en 3 páginas, la mitad en 1080p; la calidad va en el nombre).
 # Es más que PasateATorrent, cuyos capítulos casi nunca llegan a 1080p. La dirección es la de Balandro 4.0.34.
 SERIES_HD = {'channel': 'dontorrents', 'action': 'list_all', 'search_type': 'tvshow',
-             'url': 'https://dontorrent.shopping/series/hd/page/1'}
+             'url': 'https://dontorrent.bargains/series/hd/page/1'}
+_HOST = re.compile(r"^host\s*=\s*['\"](https?://[^'\"]+?)/?['\"]", re.M)
 GENEROS = {'peliculas': {'channel': 'pasateatorrent', 'action': 'generos', 'search_type': 'movie'},
            'series': {'channel': 'seriespapayato', 'action': 'generos', 'search_type': 'tvshow'}}
 # fila → (lista de Balandro, tipo, orden). PasateATorrent sube en castellano y por torrent (lo que mejor reproduce):
@@ -146,8 +148,24 @@ FILAS = {'peliculas.estrenos': (RECIENTES['peliculas'], 'peliculas', 'estreno'),
          'series.generos': (GENEROS['series'], 'series', 'generos')}
 
 
-def row_url(key):
-    return _encode(FILAS[key][0])
+def channel_host(text):
+    """La dirección que usa ahora Balandro para una web (host = '…' en channels/<id>.py), o ''. DonTorrent la cambia
+    cada pocas semanas: con la nuestra escrita a mano, sus filas se quedaron vacías (1/1/2027)."""
+    found = _HOST.search(text or '')
+    return found.group(1) if found else ''
+
+
+def row_url(key, host=''):
+    """La lista de Balandro de una fila; host: la dirección actual de DonTorrent, si se sabe."""
+    item = FILAS[key][0]
+    if host and item['channel'] == 'dontorrents':
+        item = dict(item, url=re.sub(r'^https?://[^/]+', host, item['url']))
+    return _encode(item)
+
+
+def no_results(files):
+    """Si Balandro contesta «Sin resultados»: la web ha fallado (o ha cambiado), no es una lista."""
+    return len(files or []) == 1 and normalize(files[0].get('label') or '') == 'sin resultados'
 
 
 def _year(info):

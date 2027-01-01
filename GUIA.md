@@ -5,6 +5,7 @@ Esta guía deja la Vontar X4 (Kodi 21 Omega) con un menú sencillo, estilo Apple
 **Inicio · Películas · Series · Favoritos · Deportes**
 
 - Películas, Series y Novedades salen de **Palantir** (con tu AllDebrid).
+- **Inicio**: Estrenos, **Estrenos de PeLiS**, **Novedades con nota 7 o más** (últimos 3 años, nota de IMDb), Series nuevas, Deportes hoy y Mis favoritos. Al final de cada fila de películas y series está **Ver más…**, con la lista entera por páginas.
 - Deportes sale de **BlackGhost**. Filas: Agenda de hoy (en hora de España), Partidos en España (Acestream), Fútbol, Motor (F1 y MotoGP) y Canales Acestream. Con los botones bajo el menú se llega además a Baloncesto, NFL, Fórmula 1 en español (repeticiones) y UFC y boxeo. BlackGhost no tiene pádel.
 - Nota de **IMDb** en películas y series.
 - **Tráileres automáticos en español de España**: si tu padre se queda unos segundos sobre una película, suena su tráiler de fondo. Si no hay ninguno en castellano, suena el de la web de TMDb en el idioma original (casi siempre inglés), como cuando miras la película en el móvil.
@@ -37,7 +38,7 @@ Esta guía deja la Vontar X4 (Kodi 21 Omega) con un menú sencillo, estilo Apple
 5. **Addons → Addons de programas → Kodi de Papá — Asistente → Configurar todo**. El asistente:
    - Pregunta si instalar **Arctic Fuse 3** y **YouTube** → **Sí** a los dos.
    - Pide las claves de **OMDb** y de **TMDb**. Puedes dejarlas vacías y ponerlas después.
-   - Te pide las claves y el **código de BlackGhost** (sale en su Telegram, p. ej. `n17`). El asistente se lo deja guardado a BlackGhost, que ya no lo vuelve a pedir.
+   - Te pide las claves y el **código de BlackGhost** (sale en su Telegram). El asistente se lo deja guardado a BlackGhost, que ya no lo vuelve a pedir.
    - Recorre Palantir y BlackGhost. Si no reconoce alguna carpeta, te pregunta cuál es. Si no existe, elige **«— No está / saltar —»**.
    - Te enseña un resumen de lo que ha encontrado.
    - Cambia la skin. Cuando Kodi pregunte **«¿Mantener este cambio?»**, pulsa **Sí**.
@@ -76,6 +77,8 @@ Esta guía deja la Vontar X4 (Kodi 21 Omega) con un menú sencillo, estilo Apple
 | Palantir pregunta por Trakt.tv o una fila sale vacía | Algunas listas de Palantir («Más vistas», «Recomendadas», «Series en seguimiento») solo funcionan con una cuenta de Trakt.tv. El menú no las usa: Películas lleva **Estrenos**, **Recién añadidas** y **Géneros**, y Series **Nuevos episodios**, **Nuevas series** y **Géneros**. Si aun así sale la pregunta, responde **No** y haz Asistente → **Actualizar menús**. |
 | Una fila tarda en salir o no está al día | Las filas de Palantir y de Deportes salen de una copia que el asistente renueva sola (cada hora las películas y series, cada 15 min los deportes; empieza 2 min después de encender y cuando nadie toca el mando). Arctic Fuse 3 vuelve a pedir todas las filas cada vez que se entra en una sección y Kodi ejecuta los addons de Python de uno en uno: pedírselas cada vez a Palantir hacía esperar más de un minuto. En el primer minuto tras encender sigue yendo algo más lento (arrancan a la vez los servicios de otros addons). |
 | Un partido sale con un fondo que no le toca | BlackGhost no trae imágenes: el asistente pone las de TheSportsDB. Si el partido nombra su competición (Liga de Naciones, Champions, LaLiga, NBA…), la de la competición; si no, la del deporte (tenis, baloncesto, motor…), y si no se sabe, la de fútbol. Las de las competiciones se descargan poco a poco (su clave gratuita deja muy pocas consultas) y se guardan una semana. |
+| Una fuente deja de funcionar (PeLiS, Balandro, BlackGhost, AllDebrid…) | Desde la 1.0.26 el asistente lo comprueba cada madrugada buscando títulos de verdad en cada una, y avisa en la tele una vez al día hasta que se arregla. También se ve en la página del asistente (`http://<IP de la caja>:8770`). Mientras tanto las filas siguen con las demás fuentes y nunca se borran por el fallo de una web. |
+| «Novedades con nota 7 o más» sale corta | La nota de IMDb se pide a OMDb (hace falta su clave) poco a poco, con la caja en reposo: la primera vez tarda unos 20 minutos en llenarse. |
 | Deportes vacío o con error | Seguramente ha caducado el código de BlackGhost (va dentro de las rutas de Deportes). Pon el nuevo en **Asistente → Claves** (o en sus ajustes, «Código de BlackGhost»): el asistente se lo pasa a BlackGhost, vuelve a buscar las filas y rehace el menú solo. |
 | La lupa no encuentra una película o serie | Sale «Sin resultados». Busca dentro del título que enseña Palantir (en español y, a veces, el original entre paréntesis), sin mirar acentos ni mayúsculas, y a partir de 2 letras: prueba con una sola palabra del título. Encuentra lo mismo que «Buscar: Por título» de Palantir, pero sin abrirlo: tarda unos 3 segundos en vez de más de 20. |
 | Los capítulos de una serie salen todos con la misma imagen | Era la skin: con las series de Palantir pintaba el fondo de la serie en lugar de la foto de cada capítulo. El asistente lo arregla en un archivo de Arctic Fuse 3 (con copia del original) y lo vuelve a poner si la skin se actualiza. |
