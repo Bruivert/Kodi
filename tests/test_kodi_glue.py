@@ -167,7 +167,7 @@ def test_service_starts_even_without_requests_module(monkeypatch):
 
 
 from resources.lib import patches as pt  # noqa: E402
-from tests.test_patches import AF3, YOUTUBE  # noqa: E402
+from tests.test_patches import AF3, YOUTUBE, YOUTUBE_PATCHED  # noqa: E402
 
 YT_PATH = 'special://home/addons/plugin.video.youtube/' + pt.YOUTUBE_FILE
 AF3_PATH = 'special://home/addons/skin.arctic.fuse.3/' + pt.AF3_FILE
@@ -185,13 +185,13 @@ def fake_addons(monkeypatch, files, versions):
 
 
 def test_apply_patches_fixes_youtube_and_skin_keeping_the_originals(monkeypatch):
-    files = {YT_PATH: YOUTUBE, AF3_PATH: AF3}
+    files = {YT_PATH: YOUTUBE_PATCHED, AF3_PATH: AF3}
     written = fake_addons(monkeypatch, files, {'plugin.video.youtube': '7.4.4', 'skin.arctic.fuse.3': '3.5.2'})
     assert ks.apply_patches() == ['plugin.video.youtube', 'skin.arctic.fuse.3']
-    assert written[YT_PATH] == pt.patch_youtube(YOUTUBE)
+    assert written[YT_PATH] == YOUTUBE  # android_vr vuelve
     assert written[AF3_PATH] == pt.patch_af3_rows(AF3)
     backups = {p: t for p, t in written.items() if p.startswith(ks.BACKUP)}
-    assert sorted(backups.values()) == sorted([YOUTUBE, AF3])
+    assert sorted(backups.values()) == sorted([YOUTUBE_PATCHED, AF3])
     assert any('plugin.video.youtube-7.4.4' in p for p in backups)
     assert ks.apply_patches() == []  # ya aplicados: no se toca nada más
 
@@ -300,8 +300,18 @@ def test_youtube_sends_video_straight_from_google_so_stopping_a_trailer_is_insta
     assert values['youtube.http.stream_redirect'] == 'true'
 
 
+def test_youtube_never_sends_trailers_to_the_account_history(monkeypatch):
+    # Con la sesión iniciada (para pasar el «no eres un bot»), los tráileres no deben llenar el historial de la cuenta.
+    values = {'youtube.language': 'es', 'youtube.region': 'ES', 'youtube.http.stream_redirect': 'true',
+              'kodion.history.remote': 'true'}
+    fake_youtube(monkeypatch, values)
+    assert ks.apply_youtube_settings()
+    assert values['kodion.history.remote'] == 'false'
+
+
 def test_youtube_settings_leave_a_ready_or_missing_addon_alone(monkeypatch):
-    values = {'youtube.language': 'es', 'youtube.region': 'ES', 'youtube.http.stream_redirect': 'true'}
+    values = {'youtube.language': 'es', 'youtube.region': 'ES', 'youtube.http.stream_redirect': 'true',
+              'kodion.history.remote': 'false'}
     fake_youtube(monkeypatch, values)
     assert not ks.apply_youtube_settings()
     fake_youtube(monkeypatch, {}, installed=False)
@@ -395,7 +405,7 @@ def fake_bg(monkeypatch, files, code):
 
     def list_dir(path):
         listed.append(path)
-        return TREE.get(path, []) if written.get(ks.BG_CODE_FILE, files.get(ks.BG_CODE_FILE)) == 'n17' else []
+        return TREE.get(path, []) if written.get(ks.BG_CODE_FILE, files.get(ks.BG_CODE_FILE)) == 'x99' else []
     monkeypatch.setattr(ks, 'list_dir', list_dir)
     monkeypatch.setattr(ks, 'find_addon', find_addon)
     return written, flags, listed
@@ -407,18 +417,18 @@ BG_RUTAS = json.dumps({'palantir': {'peliculas': {'estrenos': {'label': 'E', 'pa
 
 
 def test_new_blackghost_code_is_saved_for_blackghost_and_the_rows_are_found_again(monkeypatch):
-    written, flags, _ = fake_bg(monkeypatch, {ks.RUTAS: BG_RUTAS}, 'n17')
+    written, flags, _ = fake_bg(monkeypatch, {ks.RUTAS: BG_RUTAS}, 'x99')
     assert ks.sync_bg_code()
-    assert written[ks.BG_CODE_FILE] == 'n17'  # BlackGhost entra sin preguntarlo
+    assert written[ks.BG_CODE_FILE] == 'x99'  # BlackGhost entra sin preguntarlo
     bg = json.loads(written[ks.RUTAS])['blackghost']
-    assert bg['codigo'] == 'n17' and bg['agenda']['path'].endswith('?dplus')
+    assert bg['codigo'] == 'x99' and bg['agenda']['path'].endswith('?dplus')
     assert json.loads(written[ks.RUTAS])['palantir'] == json.loads(BG_RUTAS)['palantir']
     assert flags == [True]  # el servicio rehace el menú
 
 
 def test_same_or_empty_code_changes_nothing(monkeypatch):
-    rutas = BG_RUTAS.replace('"n16"', '"n17"')
-    written, flags, listed = fake_bg(monkeypatch, {ks.RUTAS: rutas, ks.BG_CODE_FILE: 'n17'}, 'n17')
+    rutas = BG_RUTAS.replace('"n16"', '"x99"')
+    written, flags, listed = fake_bg(monkeypatch, {ks.RUTAS: rutas, ks.BG_CODE_FILE: 'x99'}, 'x99')
     assert not ks.sync_bg_code() and written == {} and flags == [] and listed == []
     written, flags, listed = fake_bg(monkeypatch, {ks.RUTAS: BG_RUTAS}, '')
     assert not ks.sync_bg_code() and written == {} and flags == [] and listed == []
@@ -441,10 +451,10 @@ def test_blackghost_is_never_opened_in_the_background_without_a_saved_code(monke
 
 def test_older_menu_also_finds_the_blackghost_rows_again(monkeypatch):
     written, flags, _ = fake_bg(monkeypatch, {ks.RUTAS: BG_RUTAS, ks.MENU_VERSION_FILE: '3',
-                                              ks.BG_CODE_FILE: 'n17'}, 'n17')
+                                              ks.BG_CODE_FILE: 'x99'}, 'x99')
     assert ks.refresh_menu_if_outdated()
     bg = json.loads(written[ks.RUTAS])['blackghost']
-    assert 'canales' in bg['deportes'] and bg['codigo'] == 'n17'
+    assert 'canales' in bg['deportes'] and bg['codigo'] == 'x99'
     assert flags == [True]
 
 

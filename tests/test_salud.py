@@ -40,3 +40,15 @@ def test_notice_once_a_day_in_the_menu_by_day():
     clock[0] = NOW + 86400
     assert n.tick() and len(shown) == 2
     assert not salud.Notice(lambda: {'problemas': []}, shown.append, lambda: True, lambda: NOW).tick()
+
+
+def test_what_failed_silently_on_new_year_is_now_told():
+    # 1/1/2027: «Todo funciona» con las listas de Balandro vacías y el código de BlackGhost caducado.
+    bad = dict(GOOD, blackghost=False, pelis_enlaces=False, balandro={'DonTorrent': False, 'PasateATorrent': True},
+               filas={'series.nuevas': 3.0, 'peliculas.estrenos': 0.1})
+    assert salud.problems(bad, NOW) == [
+        'PeLiS responde, pero no da enlaces',
+        'Deportes: el código de BlackGhost ha caducado, hay que poner el nuevo',
+        'Balandro: DonTorrent no da resultados', '1 listas de Balandro llevan más de un día sin renovarse']
+    good = dict(GOOD, blackghost=None, pelis_enlaces=True, balandro={'DonTorrent': True}, filas={'x': 0.2})
+    assert salud.problems(good, NOW) == []

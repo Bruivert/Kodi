@@ -8,7 +8,7 @@ sirven desde una copia (plugin.py, <1 s) que el servicio renueva por detrás, de
 """
 from urllib.parse import unquote, urlencode
 
-from resources.lib import balandro
+from resources.lib import balandro, listas
 from resources.lib.discover import needs_trakt
 
 BASE = 'plugin://script.papa.inicio/'
@@ -44,8 +44,15 @@ def row_paths(rutas):
     rows.update({'deportes.%s' % key: sports[key]['path'] for key in FILAS_DEPORTES
                  if (sports.get(key) or {}).get('path')})
     if (rutas or {}).get('balandro'):
-        rows.update({key: balandro.row_url(key) for key in rows if key in balandro.FILAS})
+        host = rutas.get('dontorrent') or ''
+        rows.update({key: balandro.row_url(key, host) for key in rows if key in balandro.FILAS})
+        rows = {key: path for key, path in rows.items() if not key.endswith('.generos')}  # los de TMDb (listas.py)
     return rows
+
+
+def known(key):
+    return key in listas.MAS or key in ('peliculas.generos', 'series.generos') or key in [
+        'deportes.' + k for k in FILAS_DEPORTES]
 
 
 def max_age(key):
@@ -108,7 +115,11 @@ def keeps(files, key):
     """Si la respuesta vale como copia. None es un fallo de red; una lista vacía solo vale en Deportes (la agenda puede
     quedarse sin partidos, o el código de BlackGhost caducar: mejor vacía que los partidos de ayer). "Estrenos" vacía
     es que Palantir ha fallado: se queda la copia anterior."""
-    return files is not None and (bool(files) or key.startswith('deportes.'))
+    if files is None or balandro.no_results(files):  # «Sin resultados» pisaba la lista buena (1/1/2027)
+        return False
+    if len(files) == 1 and 'Error al descargar' in (files[0].get('label') or ''):  # BlackGhost con el código caducado
+        return False
+    return bool(files) or key.startswith('deportes.')
 
 
 def next_to_refresh(rows, index, now):
@@ -137,13 +148,14 @@ class Refresher(object):
         self.rows, self.index, self.fetch, self.save, self.can_run, self.clock = rows, index, fetch, save, can_run, clock
         self.started = clock()
         self.next_time = self.started + START_DELAY
+        self.failed = {}  # fila → hasta cuándo no insistir: una web caída no deja a las demás sin renovar
 
     def tick(self):
         """La fila renovada (o intentada) en esta vuelta, o None."""
         now = self.clock()
         if now < self.next_time or not self.can_run():
             return None
-        rows = self.rows()
+        rows = {k: p for k, p in self.rows().items() if now >= self.failed.get(k, 0)}
         key = next_to_refresh(rows, self.index(), now)
         self.next_time = now + GAP
         if not key:
@@ -152,5 +164,5 @@ class Refresher(object):
         if keeps(files, key):
             self.save(key, entry(rows[key], files, self.clock()))
         else:  # sin red o Palantir con problemas: se queda la copia anterior
-            self.next_time = now + FAIL_WAIT
+            self.failed[key] = now + FAIL_WAIT
         return key

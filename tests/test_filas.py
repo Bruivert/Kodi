@@ -43,7 +43,8 @@ def test_rows_are_the_palantir_lists_without_trakt_and_the_blackghost_ones():
 
 def test_with_balandro_the_same_rows_come_from_balandro():
     rows = fl.row_paths(dict(RUTAS, balandro=True))
-    assert set(rows) == set(fl.row_paths(RUTAS))  # mismas filas
+    # Las mismas filas, menos los géneros: esos salen de TMDb (listas.py), sin copia.
+    assert set(rows) == set(fl.row_paths(RUTAS)) - {'peliculas.generos'}
     assert rows['peliculas.estrenos'].startswith('plugin://plugin.video.balandro/?')
     assert rows['series.novedades'].startswith('plugin://plugin.video.balandro/?')
     assert rows['deportes.agenda'] == 'plugin://bg/?agenda'
@@ -219,3 +220,43 @@ def test_refresher_waits_on_a_network_failure():
     assert r.tick() == 'deportes.agenda' and saved == {}
     clock.t += fl.GAP
     assert r.tick() is None  # espera FAIL_WAIT
+
+
+SIN = {'label': '[COLOR coral]Sin resultados[/COLOR]', 'file': 'plugin://plugin.video.balandro/?x', 'filetype': 'file'}
+
+
+def test_balandro_without_results_never_replaces_the_good_copy():
+    # 1/1/2027: la web falló un momento y su «Sin resultados» se guardó encima de la lista buena.
+    assert fl.keeps([SIN], 'peliculas.estrenos') is False
+    assert fl.keeps([MOVIE, SIN], 'peliculas.estrenos') is True
+
+
+def test_a_web_that_is_down_does_not_starve_the_other_rows():
+    clock, asked = Clock(1000), []
+
+    def fetch(path):
+        asked.append(path)
+        return None if 'estrenos' in path else [MOVIE]
+    r, saved = refresher(clock, fetch)
+    clock.t += fl.START_DELAY
+    assert r.tick() == 'peliculas.estrenos'  # falla
+    clock.t += fl.GAP
+    assert r.tick() == 'peliculas.generos'  # y las demás siguen
+    clock.t += fl.GAP
+    assert r.tick() == 'series.novedades'
+    clock.t += fl.FAIL_WAIT
+    assert r.tick() == 'peliculas.estrenos'  # se reintenta a los 5 minutos
+
+
+def test_dontorrent_row_uses_the_address_balandro_has_now():
+    from resources.lib import balandro
+    rows = fl.row_paths(dict(RUTAS, balandro=True, dontorrent='https://dontorrent.nuevo'))
+    assert balandro.decode(rows['series.novedades'])['url'] == 'https://dontorrent.nuevo/series/hd/page/1'
+    assert balandro.decode(rows['peliculas.estrenos'])['url'] == 'https://pasateatorrent.org/peliculas/'
+    assert balandro.channel_host("x = 1\nhost = 'https://dontorrent.nuevo/'\n") == 'https://dontorrent.nuevo'
+    assert balandro.channel_host('') == ''
+
+
+def test_blackghost_error_is_not_an_event():
+    assert fl.keeps([{'label': 'Error al descargar eventos  '}], 'deportes.agenda') is False
+    assert fl.keeps([], 'deportes.agenda') is True  # un día sin eventos sí vale

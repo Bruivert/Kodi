@@ -169,7 +169,7 @@ def test_each_palantir_row_has_its_balandro_list():
     assert set(bal.FILAS) == {'peliculas.estrenos', 'peliculas.recientes', 'peliculas.generos', 'series.novedades',
                               'series.nuevas', 'series.generos'}
     assert bal.decode(bal.row_url('peliculas.recientes'))['url'] == 'https://pasateatorrent.org/peliculas/'
-    assert bal.decode(bal.row_url('series.novedades'))['url'] == 'https://dontorrent.shopping/series/hd/page/1'
+    assert bal.decode(bal.row_url('series.novedades'))['url'] == 'https://dontorrent.bargains/series/hd/page/1'
     assert bal.decode(bal.row_url('series.generos')) == {'channel': 'seriespapayato', 'action': 'generos',
                                                          'search_type': 'tvshow'}
 

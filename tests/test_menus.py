@@ -74,7 +74,8 @@ def test_favoritos_hub_shows_kodi_favourites_with_their_tmdb_art():
 
 def test_inicio_starts_with_estrenos_and_ends_with_favourites():
     assert [w['label'] for w in m.build_preset(RUTAS)[f('homewidgets')]] == [
-        'Estrenos', 'Series nuevas', 'Deportes hoy', 'Mis favoritos']
+        'Estrenos', 'Estrenos de PeLiS', 'Novedades con nota 7 o más', 'Series nuevas', 'Deportes hoy',
+        'Mis favoritos']
     assert m.build_preset(RUTAS)[f('homewidgets')][-1]['path'] == FAVORITOS
 
 
@@ -184,8 +185,8 @@ def test_builtins_finish_af3_first_run_only_when_it_did_not():
 
 def test_builtins_spotlight_uses_palantir_and_resets_missing():
     b = m.skin_builtins(RUTAS, 'x/', 'now')
-    assert 'Skin.SetString(HomeSwitcher.Home.Spotlight.Path,"%s")' % fila('peliculas.estrenos') in b
-    assert 'Skin.SetString(HomeSwitcher.1104.Spotlight.Path,"%s")' % fila('deportes.agenda') in b
+    assert 'Skin.SetString(HomeSwitcher.Home.Spotlight.Path,"%s&solo=1")' % fila('peliculas.estrenos') in b
+    assert 'Skin.SetString(HomeSwitcher.1104.Spotlight.Path,"%s&solo=1")' % fila('deportes.agenda') in b
     b2 = m.skin_builtins({}, 'x/', 'now')
     assert 'Skin.Reset(HomeSwitcher.Home.Spotlight.Path)' in b2
     assert not any(s.startswith('Skin.SetString(HomeSwitcher.Home.Spotlight.Path') for s in b2)
@@ -239,9 +240,9 @@ def test_rows_use_recently_added_movies_and_new_series():
 
 def test_spotlights_name_the_list_they_show():
     b = m.skin_builtins(RUTAS_SIN_TRAKT, 'x/', 'now')
-    assert 'Skin.SetString(HomeSwitcher.1101.Spotlight.Path,"%s")' % fila('peliculas.recientes') in b
+    assert 'Skin.SetString(HomeSwitcher.1101.Spotlight.Path,"%s&solo=1")' % fila('peliculas.recientes') in b
     assert 'Skin.SetString(HomeSwitcher.1101.Spotlight.Label,Recién añadidas)' in b
-    assert 'Skin.SetString(HomeSwitcher.1102.Spotlight.Path,"%s")' % fila('series.nuevas') in b
+    assert 'Skin.SetString(HomeSwitcher.1102.Spotlight.Path,"%s&solo=1")' % fila('series.nuevas') in b
     assert 'Skin.SetString(HomeSwitcher.1102.Spotlight.Label,Nuevas series)' in b
     assert 'Skin.SetString(HomeSwitcher.Home.Spotlight.Label,Estrenos)' in b
 
@@ -279,7 +280,7 @@ def test_sports_rows_and_spotlight_come_from_the_copy_but_buttons_open_blackghos
     rows = files[f('1104widgets')]
     assert rows and all(r['path'].startswith('plugin://script.papa.inicio/?fila=deportes.') for r in rows)
     assert [w['path'] for w in files[f('homewidgets')] if w['label'] == 'Deportes hoy'] == [fila('deportes.agenda')]
-    assert 'Skin.SetString(HomeSwitcher.1104.Spotlight.Path,"%s")' % fila('deportes.agenda') in m.skin_builtins(
+    assert 'Skin.SetString(HomeSwitcher.1104.Spotlight.Path,"%s&solo=1")' % fila('deportes.agenda') in m.skin_builtins(
         RUTAS, 'x/', 'now')
     # Los botones no cargan nada hasta pulsarlos: van directos a BlackGhost, también los que no son fila.
     sub = files[f('1104submenu')]
@@ -300,4 +301,4 @@ def test_search_has_no_tmdb_discover_rows_and_menu_is_rebuilt():
     b = m.skin_builtins(RUTAS, 'x/', 'now')
     discover = b.index('Skin.SetBool(HomeSwitcher.Search.DisableDiscover)')
     assert discover < next(i for i, x in enumerate(b) if 'copy_menufolder' in x)
-    assert m.MENU_VERSION == 10
+    assert m.MENU_VERSION == 11

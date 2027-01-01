@@ -9,7 +9,7 @@ import xbmcgui
 import xbmcvfs
 
 from resources.lib import kodi_setup as ks
-from resources.lib import arte_deportes, catalogo, filas, fondo, historial, patches, pegar, salud, trailers, guardia
+from resources.lib import arte_deportes, catalogo, componer, filas, fondo, historial, patches, pegar, salud, trailers, guardia
 from resources.lib.trailer_service import LogWatch, TrailerAutoplay
 
 
@@ -198,9 +198,13 @@ def main():
                                close_error=lambda: xbmc.executebuiltin('Dialog.Close(okdialog)'), dim=dim_rows)
     # Tras actualizarse YouTube o la skin (también con Kodi encendido) se vuelven a aplicar los arreglos.
     keeper = patches.PatchKeeper(ks.apply_patches, xbmc.getCondVisibility, reload_skin, time.time, ks.SKIN)
+    def save_row(key, entry):
+        ks.save_fila(key, entry)
+        componer.compose(key)
+
     # Copias de las filas de Palantir: se renuevan de una en una cuando nadie usa el mando ni ve una película.
     refresher = filas.Refresher(lambda: filas.row_paths(ks.load_rutas()), ks.load_fila_index, ks.fetch_row_hd,
-                                ks.save_fila, lambda: xbmc.getCondVisibility(
+                                save_row, lambda: xbmc.getCondVisibility(
                                     'System.IdleTime(20) + !Window.IsActive(fullscreenvideo)'), time.time)
     # Fondos de Deportes: de TheSportsDB, una petición por minuto como mucho (su clave gratuita deja muy pocas).
     arte = arte_deportes.Fetcher(ks.load_arte, ks.save_arte, http_get, lambda: xbmc.getCondVisibility(
@@ -208,6 +212,12 @@ def main():
     # Calidad (1080p o más) de los títulos de las filas de Balandro guardadas, poco a poco y con la caja tranquila.
     calidades = fondo.Every(ks.check_saved_rows, 30, lambda: xbmc.getCondVisibility('!Window.IsActive(fullscreenvideo)'),
                             time.time)
+    # Las filas ya montadas (componer.py) y la nota de IMDb de las novedades, de 20 en 20.
+    montar = fondo.Every(componer.tick, 600, lambda: xbmc.getCondVisibility('!Window.IsActive(fullscreenvideo)'),
+                         time.time)
+    notas = fondo.Every(componer.rate, 45, lambda: xbmc.getCondVisibility(
+        'System.IdleTime(20) + !Window.IsActive(fullscreenvideo)'), time.time)
+    repintar = fondo.Every(componer.repaint, componer.REPAINT, componer.can_repaint, time.time)
     # De madrugada, una vez al día y con la caja sin usar: lo nuevo del grupo de Telegram al catálogo y lo de las filas
     # preparado en AllDebrid (precalentar.py).
     telegram_job = fondo.Every(ks.nightly, 1800, lambda: xbmc.getCondVisibility(
@@ -216,13 +226,19 @@ def main():
     skin_guard = guardia.SkinGuard(xbmc.getSkinDir, ks.SKIN, lambda: xbmc.getCondVisibility(
         'System.AddonIsEnabled(%s)' % ks.SKIN), lambda: xbmc.getCondVisibility(
         '!Player.HasMedia + !System.HasActiveModalDialog'), ks.restore_skin, time.time)
+    # Que Kodi no se quede sin pantalla (guardia.py): el 17/12/2026, al actualizarse AF3, cargó la skin y no abrió nada.
+    window_guard = guardia.WindowGuard(lambda: xbmc.getInfoLabel('Window.Property(xmlfile)'),
+                                       lambda: xbmc.getCondVisibility(guardia.WINDOW_IDLE),
+                                       lambda: (ks.log('Kodi sin pantalla: se abre el Inicio'),
+                                                xbmc.executebuiltin('ActivateWindow(home)')), time.time)
     # Si el chequeo de la madrugada encontró algo roto, un aviso en la tele una vez al día, de día y en el menú.
     aviso = salud.Notice(ks.load_health, lambda text: ks.notify(text, 15000), lambda: xbmc.getCondVisibility(
         'Window.IsActive(home) + !Player.HasMedia + !System.HasActiveModalDialog'), time.time)
     # Índice de títulos de Palantir para la lupa, listo antes de la primera búsqueda.
     indice = catalogo.IndexKeeper(ks.palantir_db, xbmcvfs.translatePath(ks.CATALOGO), time.time)
     # En un hilo aparte: cada petición tarda segundos y aquí dejaba a los tráileres sin responder al mando.
-    worker = fondo.Worker([('fila pedida', refresher.tick), ('fondo de deportes pedido a TheSportsDB', arte.tick),
+    worker = fondo.Worker([('filas montadas', montar.tick), ('novedades', notas.tick),
+                           ('inicio', repintar.tick), ('fila pedida', refresher.tick), ('fondo de deportes pedido a TheSportsDB', arte.tick),
                            ('lupa', indice.tick), ('calidad', calidades.tick), ('de madrugada', telegram_job.tick)],
                           monitor.waitForAbort, ks.log)
     worker.start()
@@ -251,6 +267,7 @@ def main():
                     ks.notify('No se pudo montar el menú. Reinicia Kodi.', 8000)
         try:
             skin_guard.tick()
+            window_guard.tick()
         except Exception as exc:
             ks.log('skin: %s' % exc)
         try:
