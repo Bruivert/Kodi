@@ -104,3 +104,18 @@ def test_imdb_ratings_fill_the_row_and_the_daily_limit_is_not_a_rating(caja, mon
     assert componer.rate() == '2 notas de IMDb'
     assert [i['label'] for i in json.loads(files[componer.LISTAS + 'peliculas.top.json'])['items']] == ['T1']
     assert '3' not in json.loads(files[componer.NOTAS])
+
+
+def test_home_is_repainted_once_and_only_when_a_row_changed(caja, monkeypatch):
+    # 1/1/2027: el Inicio seguía con «Error al descargar eventos» aunque la fila ya tenía los 134 del día.
+    files, _ = caja
+    ran = []
+    monkeypatch.setattr(componer.xbmc, 'getCondVisibility', lambda c: True)
+    monkeypatch.setattr(componer.xbmc, 'executebuiltin', ran.append)
+    componer.changed.clear()
+    files[componer.RED] = json.dumps({'estrenos': lupa.to_items('peliculas', titles(3))})
+    componer.compose('peliculas.estrenos')
+    assert componer.can_repaint()
+    componer.repaint()
+    componer.compose('peliculas.estrenos')  # igual que estaba
+    assert ran == ['UpdateLibrary(video,special://skin/papa)'] and not componer.can_repaint()

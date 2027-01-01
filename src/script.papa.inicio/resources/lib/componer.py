@@ -8,6 +8,7 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import xbmc
 import xbmcvfs
 
 from resources.lib import arte_deportes, balandro, calidad, fichas, filas, listas, lupa, pegar, telegram
@@ -17,12 +18,28 @@ from resources.lib.rapido import LISTAS, read_json
 RED = LISTAS + 'red.json'
 NOTAS = LISTAS + 'notas.json'  # {tmdb: {'nota', 'time'}}: nota de IMDb de las candidatas a «Novedades con nota»
 NET_AGE = 6 * 3600
+REPAINT = 900  # s entre recargas del Inicio, y solo sin nadie al mando ni nada sonando
+REPAINT_WHEN = 'System.IdleTime(60) + !Player.HasMedia'
 NET_RETRY = 900  # s: si algo falló
 TOP_PAGES = 30  # páginas de candidatas (20 cada una); el 1/1/2027 eran 399 títulos
 RATE_BATCH = 20  # notas por vuelta
 RATE_PER_DAY = 700  # la clave gratuita de OMDb da 1.000 al día y TMDb Helper también la usa
 FILAS = ['peliculas.estrenos', 'peliculas.recientes', 'peliculas.pelis', 'peliculas.top', 'peliculas.generos',
          'series.novedades', 'series.nuevas', 'series.generos']
+
+
+changed = set()  # filas cambiadas que la pantalla de Inicio aún no ha vuelto a pedir
+
+
+def can_repaint():
+    return bool(changed) and xbmc.getCondVisibility(REPAINT_WHEN)
+
+
+def repaint():
+    """Kodi no vuelve a pedir las filas del Inicio mientras no se cierre: se quedaban los partidos (o el error) del
+    arranque. El fin de un escaneo de biblioteca, aunque sea de una carpeta que no existe, hace que las recargue."""
+    changed.clear()
+    xbmc.executebuiltin('UpdateLibrary(video,special://skin/papa)')
 
 
 def _json(url):
@@ -160,8 +177,10 @@ def build(key):
 
 
 def _save(path, text):
-    if ks.read_file(path) != text:  # sin desgastar la memoria de la caja si no cambia nada
-        ks.write_file(path, text)
+    if ks.read_file(path) == text:  # sin desgastar la memoria de la caja si no cambia nada
+        return False
+    ks.write_file(path, text)
+    return True
 
 
 def compose(key):
@@ -171,7 +190,8 @@ def compose(key):
     row = items if sports or key.endswith('.generos') else items[:listas.ROW]
     entry = {'items': row, 'mas': key in listas.MAS and (whole is None or len(whole) > len(row))}
     text = json.dumps(entry, ensure_ascii=False)
-    _save(LISTAS + key + '.json', text)
+    if _save(LISTAS + key + '.json', text):
+        changed.add(key)
     if whole is not None:
         _save(LISTAS + key + '.todo.json', json.dumps({'items': whole}, ensure_ascii=False))
     return entry

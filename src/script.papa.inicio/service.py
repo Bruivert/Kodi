@@ -217,6 +217,7 @@ def main():
                          time.time)
     notas = fondo.Every(componer.rate, 45, lambda: xbmc.getCondVisibility(
         'System.IdleTime(20) + !Window.IsActive(fullscreenvideo)'), time.time)
+    repintar = fondo.Every(componer.repaint, componer.REPAINT, componer.can_repaint, time.time)
     # De madrugada, una vez al día y con la caja sin usar: lo nuevo del grupo de Telegram al catálogo y lo de las filas
     # preparado en AllDebrid (precalentar.py).
     telegram_job = fondo.Every(ks.nightly, 1800, lambda: xbmc.getCondVisibility(
@@ -236,7 +237,8 @@ def main():
     # Índice de títulos de Palantir para la lupa, listo antes de la primera búsqueda.
     indice = catalogo.IndexKeeper(ks.palantir_db, xbmcvfs.translatePath(ks.CATALOGO), time.time)
     # En un hilo aparte: cada petición tarda segundos y aquí dejaba a los tráileres sin responder al mando.
-    worker = fondo.Worker([('filas montadas', montar.tick), ('novedades', notas.tick), ('fila pedida', refresher.tick), ('fondo de deportes pedido a TheSportsDB', arte.tick),
+    worker = fondo.Worker([('filas montadas', montar.tick), ('novedades', notas.tick),
+                           ('inicio', repintar.tick), ('fila pedida', refresher.tick), ('fondo de deportes pedido a TheSportsDB', arte.tick),
                            ('lupa', indice.tick), ('calidad', calidades.tick), ('de madrugada', telegram_job.tick)],
                           monitor.waitForAbort, ks.log)
     worker.start()
